@@ -1,4 +1,4 @@
-# Double-Entry Ledger & AI Risk Engine (`Reocodes-51/added`)
+# Double-Entry Ledger & AI Risk Engine (`reocodes-51/Double-Entry-Ledger-AI-Risk-Engine`)
 
 An ACID-compliant **Double-Entry Ledger** and real-time **scikit-learn AI Risk Engine** built with **FastAPI**, **SQLAlchemy**, **ordered row-level locking**, **idempotency keys**, and **k6** load-testing.
 
