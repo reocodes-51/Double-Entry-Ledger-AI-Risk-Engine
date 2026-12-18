@@ -1,0 +1,27 @@
+{
+  "model_type": "RandomForestClassifier + IsolationForest (scikit-learn)",
+  "train_samples": 4500,
+  "test_samples": 1500,
+  "accuracy": 0.9653,
+  "precision": 0.9567,
+  "recall": 0.8689,
+  "f1_score": 0.9107,
+  "roc_auc": 0.9336,
+  "confusion_matrix": {
+    "tn": 1183,
+    "fp": 12,
+    "fn": 40,
+    "tp": 265
+  },
+  "feature_importances": {
+    "log_amount": 0.0798,
+    "balance_depletion_ratio": 0.4505,
+    "velocity_5m": 0.2095,
+    "amount_zscore": 0.1876,
+    "out_degree": 0.0363,
+    "in_degree": 0.0048,
+    "is_new_counterparty": 0.0123,
+    "cycle_detected": 0.0052,
+    "off_hours_flag": 0.0139
+  }
+}

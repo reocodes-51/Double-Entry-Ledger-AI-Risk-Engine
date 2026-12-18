@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Double-Entry Ledger & AI Risk Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #0b1120; color: #e2e8f0; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .card { background: #111827; border: 1px solid #1e293b; border-radius: 0.75rem; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+  <div class="max-w-7xl mx-auto space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">ACID + Double-Entry</span>
+          <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">scikit-learn Risk Engine</span>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-bold text-white mt-2">Double-Entry Ledger & AI Risk Engine</h1>
+        <p class="text-sm text-slate-400 mt-1">Ordered row-level locking, idempotency keys, zero balance drift reconciliation & real-time anomaly detection.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="/docs" target="_blank" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Swagger API Docs</a>
+        <button id="btn-reconcile" class="px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow">Run Reconciliation</button>
+      </div>
+    </header>
+
+    <!-- KPI Row -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="card p-4">
+        <p class="text-xs uppercase tracking-wider text-slate-400">Balance Drift</p>
+        <p id="kpi-drift" class="text-2xl font-bold text-emerald-400 mt-1 mono">$0.00</p>
+        <p id="kpi-balanced" class="text-xs text-slate-400 mt-1">Checking...</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs uppercase tracking-wider text-slate-400">Total Journal Tx</p>
+        <p id="kpi-tx" class="text-2xl font-bold text-white mt-1 mono">0</p>
+        <p id="kpi-entries" class="text-xs text-slate-400 mt-1">0 ledger entries</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs uppercase tracking-wider text-slate-400">AI Model Accuracy</p>
+        <p id="kpi-acc" class="text-2xl font-bold text-indigo-400 mt-1 mono">--%</p>
+        <p id="kpi-auc" class="text-xs text-slate-400 mt-1">ROC-AUC: --</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs uppercase tracking-wider text-slate-400">Active Accounts</p>
+        <p id="kpi-accounts" class="text-2xl font-bold text-white mt-1 mono">0</p>
+        <p class="text-xs text-slate-400 mt-1">Ordered row-lock protected</p>
+      </div>
+    </section>
+
+    <!-- Main Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Left: Create Account & Execute Transfer -->
+      <div class="space-y-6">
+        <div class="card p-5">
+          <h2 class="text-lg font-semibold text-white mb-4">Create Account</h2>
+          <form id="form-account" class="space-y-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Account Name</label>
+              <input id="acc-name" type="text" required placeholder="e.g. Alice Operating" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Type</label>
+                <select id="acc-type" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white">
+                  <option value="USER_WALLET">USER_WALLET</option>
+                  <option value="ESCROW">ESCROW</option>
+                  <option value="FEE_REVENUE">FEE_REVENUE</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Initial Balance ($)</label>
+                <input id="acc-balance" type="number" step="0.01" min="0" value="1000.00" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white mono" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white">Create & Fund Account</button>
+          </form>
+        </div>
+
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold text-white">ACID Transfer</h2>
+            <button id="btn-new-key" type="button" class="text-xs text-indigo-400 hover:text-indigo-300">New Idempotency Key</button>
+          </div>
+          <form id="form-transfer" class="space-y-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Source Account</label>
+              <select id="tx-source" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Destination Account</label>
+              <select id="tx-dest" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Amount ($)</label>
+                <input id="tx-amount" type="number" step="0.01" min="0.01" value="50.00" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white mono" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Description</label>
+                <input id="tx-desc" type="text" value="Payment settlement" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Idempotency-Key</label>
+              <input id="tx-idem" type="text" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-300 mono" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white">Execute Double-Entry Transfer</button>
+          </form>
+          <div id="transfer-feedback" class="hidden mt-3 p-3 rounded-lg text-xs border"></div>
+        </div>
+      </div>
+
+      <!-- Middle & Right: Accounts + Transactions + Risk -->
+      <div class="lg:col-span-2 space-y-6">
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-lg font-semibold text-white">Accounts</h2>
+            <button id="btn-refresh" class="text-xs text-slate-400 hover:text-white">Refresh</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2">Name</th>
+                  <th class="py-2">Type</th>
+                  <th class="py-2">Version</th>
+                  <th class="py-2 text-right">Balance</th>
+                </tr>
+              </thead>
+              <tbody id="accounts-tbody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card p-5">
+          <h2 class="text-lg font-semibold text-white mb-3">Recent Double-Entry Journal & AI Risk Scores</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-400 border-b border-slate-800">
+                <tr>
+                  <th class="py-2">Description</th>
+                  <th class="py-2">Status</th>
+                  <th class="py-2">Risk Score</th>
+                  <th class="py-2 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="tx-tbody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
